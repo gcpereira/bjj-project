@@ -1,8 +1,10 @@
-import { Link, HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { Link, Outlet, HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import appCss from '../styles.css?url'
+import { NavContext } from '../lib/nav-context'
+import { getCurrentSession } from '../server/proposals'
 
 function NotFound() {
   return (
@@ -25,6 +27,10 @@ function NotFound() {
 }
 
 export const Route = createRootRoute({
+  loader: async () => {
+    const session = await getCurrentSession()
+    return { session }
+  },
   notFoundComponent: NotFound,
   head: () => ({
     meta: [
@@ -55,8 +61,18 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: appCss },
     ],
   }),
+  component: RootLayout,
   shellComponent: RootDocument,
 })
+
+function RootLayout() {
+  const { session } = Route.useLoaderData()
+  return (
+    <NavContext.Provider value={{ role: session?.user?.role ?? null }}>
+      <Outlet />
+    </NavContext.Provider>
+  )
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (

@@ -7,7 +7,6 @@ import { Shell } from '../components/ui/Shell'
 import { signOut } from '../lib/auth-client'
 import { BELT_LABELS_PT } from '../lib/belts'
 import {
-  countPendingInbox,
   getCurrentSession,
   getMyMaster,
   listLinkedStudents,
@@ -19,33 +18,33 @@ export const Route = createFileRoute('/')({
     const session = await getCurrentSession()
     if (!session) throw redirect({ to: '/sign-in' })
 
-    const [pendingInbox, masterLink, students, today] = await Promise.all([
-      countPendingInbox(),
+    const [masterLink, students, today] = await Promise.all([
       session.user.role === 'student' ? getMyMaster() : Promise.resolve(null),
       session.user.role === 'master'
         ? listLinkedStudents()
         : Promise.resolve(null),
-      getTodayTraining({ data: {} }),
+      session.user.role === 'student'
+        ? getTodayTraining({ data: {} })
+        : Promise.resolve(null),
     ])
 
-    return { session, pendingInbox, masterLink, students, today }
+    return { session, masterLink, students, today }
   },
   component: Home,
 })
 
 function Home() {
-  const { session, pendingInbox, masterLink, students, today } =
-    Route.useLoaderData()
+  const { session, masterLink, students, today } = Route.useLoaderData()
   const belt = session.user.currentBelt ?? 'white'
   const stripes = session.user.stripes ?? 0
   const isMaster = session.user.role === 'master'
 
-  const wins = today.roles.filter((r) => r.result === 'won').length
-  const losses = today.roles.filter((r) => r.result === 'lost').length
-  const draws = today.roles.filter((r) => r.result === 'draw').length
+  const wins = today?.roles.filter((r) => r.result === 'won').length ?? 0
+  const losses = today?.roles.filter((r) => r.result === 'lost').length ?? 0
+  const draws = today?.roles.filter((r) => r.result === 'draw').length ?? 0
 
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         {/* Hero */}
         <Card emphasis>
@@ -67,46 +66,48 @@ function Home() {
           </div>
         </Card>
 
-        {/* Today's training CTA */}
-        <Link
-          to="/log"
-          className="group block rounded-xl border border-[color:var(--color-accent)]/30 bg-gradient-to-br from-[color:var(--color-accent-subtle)] to-[color:var(--color-surface)] p-5 transition-all hover:border-[color:var(--color-accent)]/60"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <p className="label-eyebrow">Treino de hoje</p>
-              {today.session ? (
-                <>
-                  <p className="font-semibold">
-                    {today.session.academyName}
-                    <span className="text-[color:var(--color-text-muted)]">
-                      {' '}
-                      ·{' '}
-                      {today.session.type === 'class' ? 'Aula' : 'Open mat'}
-                    </span>
-                  </p>
-                  <p className="text-xs text-[color:var(--color-text-muted)]">
-                    {today.roles.length}{' '}
-                    {today.roles.length === 1 ? 'rola' : 'rolas'} ·{' '}
-                    <span className="text-emerald-300">{wins}W</span>{' '}
-                    <span className="text-rose-300">{losses}L</span>{' '}
-                    <span className="text-neutral-300">{draws}E</span>
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-semibold">Logar treino</p>
-                  <p className="text-xs text-[color:var(--color-text-muted)]">
-                    Pre-log de 3 toques: resultado · posição · finalização.
-                  </p>
-                </>
-              )}
+        {/* Today's training CTA (students only) */}
+        {!isMaster ? (
+          <Link
+            to="/log"
+            className="group block rounded-xl border border-[color:var(--color-accent)]/30 bg-gradient-to-br from-[color:var(--color-accent-subtle)] to-[color:var(--color-surface)] p-5 transition-all hover:border-[color:var(--color-accent)]/60"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="label-eyebrow">Treino de hoje</p>
+                {today?.session ? (
+                  <>
+                    <p className="font-semibold">
+                      {today.session.academyName}
+                      <span className="text-[color:var(--color-text-muted)]">
+                        {' '}
+                        ·{' '}
+                        {today.session.type === 'class' ? 'Aula' : 'Open mat'}
+                      </span>
+                    </p>
+                    <p className="text-xs text-[color:var(--color-text-muted)]">
+                      {today.roles.length}{' '}
+                      {today.roles.length === 1 ? 'rola' : 'rolas'} ·{' '}
+                      <span className="text-emerald-300">{wins}W</span>{' '}
+                      <span className="text-rose-300">{losses}L</span>{' '}
+                      <span className="text-neutral-300">{draws}E</span>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold">Logar treino</p>
+                    <p className="text-xs text-[color:var(--color-text-muted)]">
+                      Pre-log de 3 toques: resultado · posição · finalização.
+                    </p>
+                  </>
+                )}
+              </div>
+              <span className="shrink-0 text-2xl text-[color:var(--color-accent)] transition-transform group-hover:translate-x-1">
+                →
+              </span>
             </div>
-            <span className="shrink-0 text-2xl text-[color:var(--color-accent)] transition-transform group-hover:translate-x-1">
-              →
-            </span>
-          </div>
-        </Link>
+          </Link>
+        ) : null}
 
         {/* Master/student section */}
         {isMaster ? (
@@ -124,23 +125,31 @@ function Home() {
               {students && students.length > 0 ? (
                 <ul className="-mx-2 -my-2 divide-y divide-[color:var(--color-border)]">
                   {students.map((s) => (
-                    <li
-                      key={s.id}
-                      className="flex items-center justify-between gap-3 px-2 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{s.name}</p>
-                        <p className="text-xs text-[color:var(--color-text-muted)]">
-                          {s.email}
-                        </p>
-                      </div>
-                      <div className="w-20 shrink-0">
-                        <BeltBar
-                          belt={s.currentBelt}
-                          stripes={s.stripes}
-                          size="sm"
-                        />
-                      </div>
+                    <li key={s.id}>
+                      <Link
+                        to="/history"
+                        search={{ student: s.id }}
+                        className="group flex items-center justify-between gap-3 px-2 py-3 transition-colors hover:bg-[color:var(--color-surface-2)] rounded-lg"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{s.name}</p>
+                          <p className="text-xs text-[color:var(--color-text-muted)]">
+                            {s.email}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="w-20 shrink-0">
+                            <BeltBar
+                              belt={s.currentBelt}
+                              stripes={s.stripes}
+                              size="sm"
+                            />
+                          </div>
+                          <span className="text-[color:var(--color-text-subtle)] transition-transform group-hover:translate-x-0.5">
+                            →
+                          </span>
+                        </div>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -193,39 +202,6 @@ function Home() {
           </section>
         )}
 
-        {/* Quick nav grid */}
-        <section className="space-y-3">
-          <p className="label-eyebrow">Ir para</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <NavCard
-              to="/glossary"
-              title="Glossário"
-              description="Posições, finalizações e técnicas"
-            />
-            <NavCard
-              to="/milestones"
-              title="Metas"
-              description="Objetivos de treino"
-            />
-            <NavCard
-              to="/stats"
-              title="Estatísticas"
-              description="Posições, rolas e finalizações"
-            />
-            <NavCard
-              to="/inbox"
-              title="Caixa de entrada"
-              description="Convites pendentes"
-              badge={pendingInbox}
-            />
-            <NavCard
-              to="/profile"
-              title="Perfil"
-              description="Faixa, graus e nome"
-            />
-          </div>
-        </section>
-
         <div className="flex justify-center pt-2">
           <button
             type="button"
@@ -240,39 +216,5 @@ function Home() {
         </div>
       </div>
     </Shell>
-  )
-}
-
-type NavCardProps = {
-  to: '/glossary' | '/inbox' | '/profile' | '/log' | '/stats' | '/milestones'
-  title: string
-  description: string
-  badge?: number
-}
-
-function NavCard({ to, title, description, badge }: NavCardProps) {
-  return (
-    <Link
-      to={to}
-      className="group rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4 transition-all hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-surface-2)]"
-    >
-      <div className="flex items-start justify-between">
-        <div className="space-y-1 min-w-0">
-          <p className="font-semibold tracking-tight">{title}</p>
-          <p className="text-xs text-[color:var(--color-text-muted)]">
-            {description}
-          </p>
-        </div>
-        {badge && badge > 0 ? (
-          <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--color-accent)] px-1.5 text-[10px] font-bold text-black">
-            {badge}
-          </span>
-        ) : (
-          <span className="ml-2 text-[color:var(--color-text-subtle)] transition-transform group-hover:translate-x-0.5">
-            →
-          </span>
-        )}
-      </div>
-    </Link>
   )
 }

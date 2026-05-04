@@ -8,7 +8,9 @@ import {
   masterStudent,
   milestones,
   positions,
+  rolesLog,
   techniques,
+  trainingSessions,
   users,
 } from '../db/schema'
 import { requireMasterOf, requireUser } from './auth-helpers'
@@ -284,7 +286,28 @@ async function resolveEntityStudentId(
     if (!row) throw new Error('Entidade não encontrada.')
     return row.studentId
   }
-  // Future entity types (role, session, technique) can be resolved here.
+
+  if (entityType === 'session') {
+    const [row] = await db
+      .select({ studentId: trainingSessions.studentId })
+      .from(trainingSessions)
+      .where(eq(trainingSessions.id, entityId))
+      .limit(1)
+    if (!row) throw new Error('Entidade não encontrada.')
+    return row.studentId
+  }
+
+  if (entityType === 'role') {
+    const [row] = await db
+      .select({ studentId: trainingSessions.studentId })
+      .from(rolesLog)
+      .innerJoin(trainingSessions, eq(trainingSessions.id, rolesLog.sessionId))
+      .where(eq(rolesLog.id, entityId))
+      .limit(1)
+    if (!row) throw new Error('Entidade não encontrada.')
+    return row.studentId
+  }
+
   throw new Error(`Tipo de entidade não suportado: ${entityType}`)
 }
 

@@ -143,7 +143,7 @@ function LogPage() {
   }, [allPositions])
 
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         <PageHeader
           eyebrow="Treino"
@@ -157,30 +157,6 @@ function LogPage() {
           }
           back={{ to: '/' }}
         />
-
-        {/* Date navigator */}
-        <div className="flex items-center gap-2">
-          <label className="label-eyebrow shrink-0">Data</label>
-          <input
-            type="date"
-            value={date}
-            max={todayIso()}
-            onChange={(e) => {
-              if (e.target.value)
-                void navigate({ to: '/log', search: { date: e.target.value } })
-            }}
-            className="rounded-lg border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1.5 text-sm text-[color:var(--color-text)] focus-ring"
-          />
-          {!isToday ? (
-            <button
-              type="button"
-              onClick={() => void navigate({ to: '/log', search: {} })}
-              className="text-xs text-[color:var(--color-accent)] hover:underline"
-            >
-              voltar p/ hoje
-            </button>
-          ) : null}
-        </div>
 
         {today.session ? (
           <Wizard

@@ -1,16 +1,18 @@
 import { createServerFn } from '@tanstack/react-start'
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '../db/client'
 import {
+  masterComments,
   positions,
   rolesLog,
   sessionTechniques,
   techniques,
   trainingSessions,
+  users,
 } from '../db/schema'
-import { requireUser } from './auth-helpers'
+import { requireMasterOf, requireUser } from './auth-helpers'
 
 const sessionTypeSchema = z.enum(['class', 'open_mat'])
 const roleResultSchema = z.enum(['won', 'lost', 'draw'])
@@ -535,3 +537,168 @@ export const getProfileStats = createServerFn({ method: 'GET' }).handler(
     }
   },
 )
+
+export const getTrainingHistory = createServerFn({ method: 'GET' })
+  .inputValidator(
+    z.object({
+      studentId: z.string().uuid().optional(),
+      cursor: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional(),
+      limit: z.number().int().min(1).max(50).default(20),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { user } = await requireUser()
+
+    let targetStudentId: string
+    if (user.role === 'master') {
+      if (!data.studentId) return { sessions: [], nextCursor: null }
+      await requireMasterOf(data.studentId)
+      targetStudentId = data.studentId
+    } else {
+      targetStudentId = user.id
+    }
+
+    const pageSize = data.limit ?? 20
+    const whereClause = data.cursor
+      ? and(
+          eq(trainingSessions.studentId, targetStudentId),
+          lt(trainingSessions.date, data.cursor),
+        )
+      : eq(trainingSessions.studentId, targetStudentId)
+
+    const sessionRows = await db
+      .select()
+      .from(trainingSessions)
+      .where(whereClause)
+      .orderBy(desc(trainingSessions.date))
+      .limit(pageSize + 1)
+
+    const hasMore = sessionRows.length > pageSize
+    const sessions = hasMore ? sessionRows.slice(0, pageSize) : sessionRows
+    const nextCursor = hasMore ? (sessions.at(-1)?.date ?? null) : null
+    if (sessions.length === 0) return { sessions: [], nextCursor: null }
+
+    const sessionIds = sessions.map((s) => s.id)
+
+    const roles = await db
+      .select({
+        id: rolesLog.id,
+        sessionId: rolesLog.sessionId,
+        result: rolesLog.result,
+        endPositionId: rolesLog.endPositionId,
+        endPositionName: positions.name,
+        endPositionSide: positions.side,
+        submissionCategory: rolesLog.submissionCategory,
+        submissionId: rolesLog.submissionId,
+        submissionName: techniques.name,
+        partnerDescription: rolesLog.partnerDescription,
+        notes: rolesLog.notes,
+        createdAt: rolesLog.createdAt,
+      })
+      .from(rolesLog)
+      .leftJoin(positions, eq(positions.id, rolesLog.endPositionId))
+      .leftJoin(techniques, eq(techniques.id, rolesLog.submissionId))
+      .where(inArray(rolesLog.sessionId, sessionIds))
+      .orderBy(asc(rolesLog.createdAt))
+
+    const taught = await db
+      .select({
+        id: sessionTechniques.id,
+        sessionId: sessionTechniques.sessionId,
+        techniqueId: sessionTechniques.techniqueId,
+        techniqueName: techniques.name,
+        techniqueKind: techniques.kind,
+        positionId: sessionTechniques.positionId,
+        positionName: positions.name,
+        positionSide: positions.side,
+        notes: sessionTechniques.notes,
+      })
+      .from(sessionTechniques)
+      .leftJoin(techniques, eq(techniques.id, sessionTechniques.techniqueId))
+      .leftJoin(positions, eq(positions.id, sessionTechniques.positionId))
+      .where(inArray(sessionTechniques.sessionId, sessionIds))
+      .orderBy(asc(sessionTechniques.id))
+
+    const sessionComments = await db
+      .select({
+        id: masterComments.id,
+        entityId: masterComments.entityId,
+        authorId: masterComments.authorId,
+        authorName: users.name,
+        content: masterComments.content,
+        createdAt: masterComments.createdAt,
+      })
+      .from(masterComments)
+      .innerJoin(users, eq(users.id, masterComments.authorId))
+      .where(
+        and(
+          eq(masterComments.entityType, 'session'),
+          inArray(masterComments.entityId, sessionIds),
+        ),
+      )
+      .orderBy(asc(masterComments.createdAt))
+
+    const roleIds = roles.map((r) => r.id)
+    const roleComments =
+      roleIds.length > 0
+        ? await db
+            .select({
+              id: masterComments.id,
+              entityId: masterComments.entityId,
+              authorId: masterComments.authorId,
+              authorName: users.name,
+              content: masterComments.content,
+              createdAt: masterComments.createdAt,
+            })
+            .from(masterComments)
+            .innerJoin(users, eq(users.id, masterComments.authorId))
+            .where(
+              and(
+                eq(masterComments.entityType, 'role'),
+                inArray(masterComments.entityId, roleIds),
+              ),
+            )
+            .orderBy(asc(masterComments.createdAt))
+        : []
+
+    const rolesBySession = new Map<string, typeof roles>()
+    for (const r of roles) {
+      const list = rolesBySession.get(r.sessionId) ?? []
+      list.push(r)
+      rolesBySession.set(r.sessionId, list)
+    }
+    const taughtBySession = new Map<string, typeof taught>()
+    for (const t of taught) {
+      const list = taughtBySession.get(t.sessionId) ?? []
+      list.push(t)
+      taughtBySession.set(t.sessionId, list)
+    }
+    const commentsBySession = new Map<string, typeof sessionComments>()
+    for (const c of sessionComments) {
+      const list = commentsBySession.get(c.entityId) ?? []
+      list.push(c)
+      commentsBySession.set(c.entityId, list)
+    }
+    const commentsByRole = new Map<string, typeof roleComments>()
+    for (const c of roleComments) {
+      const list = commentsByRole.get(c.entityId) ?? []
+      list.push(c)
+      commentsByRole.set(c.entityId, list)
+    }
+
+    return {
+      sessions: sessions.map((s) => ({
+        ...s,
+        roles: (rolesBySession.get(s.id) ?? []).map((r) => ({
+          ...r,
+          comments: commentsByRole.get(r.id) ?? [],
+        })),
+        taught: taughtBySession.get(s.id) ?? [],
+        comments: commentsBySession.get(s.id) ?? [],
+      })),
+      nextCursor,
+    }
+  })

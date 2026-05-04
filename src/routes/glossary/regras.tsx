@@ -283,7 +283,7 @@ export const Route = createFileRoute('/glossary/regras')({
 
 function RulesPage() {
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         <PageHeader
           eyebrow="Glossário"

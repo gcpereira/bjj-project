@@ -21,7 +21,10 @@ export const Route = createFileRoute('/profile')({
   loader: async () => {
     const session = await getCurrentSession()
     if (!session) throw redirect({ to: '/sign-in' })
-    const history = await listBeltHistory({ data: {} })
+    const history =
+      session.user.role === 'master'
+        ? []
+        : await listBeltHistory({ data: {} })
     return { user: session.user, history }
   },
   component: ProfilePage,
@@ -60,7 +63,7 @@ function ProfilePage() {
   }
 
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         <PageHeader
           eyebrow="Conta"
@@ -190,7 +193,7 @@ function ProfilePage() {
           </div>
         </form>
 
-        <BeltHistorySection history={history} />
+        {user.role !== 'master' && <BeltHistorySection history={history} />}
       </div>
     </Shell>
   )

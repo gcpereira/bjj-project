@@ -40,7 +40,7 @@ function StudentMaster() {
   const [info, setInfo] = useState<string | null>(null)
 
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         <PageHeader
           eyebrow="Aluno"

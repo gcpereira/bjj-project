@@ -74,6 +74,21 @@ export const proposeStudentByEmail = createServerFn({ method: 'POST' })
       }
     }
 
+    const [existing] = await db
+      .select({ id: masterStudentProposals.id })
+      .from(masterStudentProposals)
+      .where(
+        and(
+          eq(masterStudentProposals.initiatorUserId, user.id),
+          eq(masterStudentProposals.targetEmail, data.email),
+          eq(masterStudentProposals.status, 'pending'),
+        ),
+      )
+      .limit(1)
+    if (existing) {
+      throw new Error('Já existe um convite pendente para esse e-mail.')
+    }
+
     const [proposal] = await db
       .insert(masterStudentProposals)
       .values({
@@ -84,16 +99,10 @@ export const proposeStudentByEmail = createServerFn({ method: 'POST' })
         token: target ? null : tokenOrThrow(),
         expiresAt: ttlFromNow(),
       })
-      .onConflictDoNothing({
-        target: [
-          masterStudentProposals.initiatorUserId,
-          masterStudentProposals.targetEmail,
-        ],
-      })
       .returning()
 
     if (!proposal) {
-      throw new Error('Já existe um convite pendente para esse e-mail.')
+      throw new Error('Falha ao criar convite.')
     }
 
     if (proposal.kind === 'master_invite_new' && proposal.token) {
@@ -140,6 +149,21 @@ export const requestMasterByEmail = createServerFn({ method: 'POST' })
       throw new Error('Você já está vinculado a esse mestre.')
     }
 
+    const [existing] = await db
+      .select({ id: masterStudentProposals.id })
+      .from(masterStudentProposals)
+      .where(
+        and(
+          eq(masterStudentProposals.initiatorUserId, user.id),
+          eq(masterStudentProposals.targetEmail, data.email),
+          eq(masterStudentProposals.status, 'pending'),
+        ),
+      )
+      .limit(1)
+    if (existing) {
+      throw new Error('Já existe um pedido pendente para esse mestre.')
+    }
+
     const [proposal] = await db
       .insert(masterStudentProposals)
       .values({
@@ -149,16 +173,10 @@ export const requestMasterByEmail = createServerFn({ method: 'POST' })
         targetEmail: data.email,
         expiresAt: ttlFromNow(),
       })
-      .onConflictDoNothing({
-        target: [
-          masterStudentProposals.initiatorUserId,
-          masterStudentProposals.targetEmail,
-        ],
-      })
       .returning()
 
     if (!proposal) {
-      throw new Error('Já existe um pedido pendente para esse mestre.')
+      throw new Error('Falha ao criar pedido.')
     }
 
     return { id: proposal.id }

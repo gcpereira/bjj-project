@@ -16,6 +16,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MilestonesRouteImport } from './routes/milestones'
 import { Route as LogRouteImport } from './routes/log'
 import { Route as InboxRouteImport } from './routes/inbox'
+import { Route as HistoryRouteImport } from './routes/history'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as GlossaryIndexRouteImport } from './routes/glossary/index'
@@ -60,6 +61,11 @@ const LogRoute = LogRouteImport.update({
 const InboxRoute = InboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AcceptInviteRoute = AcceptInviteRouteImport.update({
@@ -116,6 +122,7 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
+  '/history': typeof HistoryRoute
   '/inbox': typeof InboxRoute
   '/log': typeof LogRoute
   '/milestones': typeof MilestonesRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
+  '/history': typeof HistoryRoute
   '/inbox': typeof InboxRoute
   '/log': typeof LogRoute
   '/milestones': typeof MilestonesRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
+  '/history': typeof HistoryRoute
   '/inbox': typeof InboxRoute
   '/log': typeof LogRoute
   '/milestones': typeof MilestonesRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accept-invite'
+    | '/history'
     | '/inbox'
     | '/log'
     | '/milestones'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/accept-invite'
+    | '/history'
     | '/inbox'
     | '/log'
     | '/milestones'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accept-invite'
+    | '/history'
     | '/inbox'
     | '/log'
     | '/milestones'
@@ -234,6 +246,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcceptInviteRoute: typeof AcceptInviteRoute
+  HistoryRoute: typeof HistoryRoute
   InboxRoute: typeof InboxRoute
   LogRoute: typeof LogRoute
   MilestonesRoute: typeof MilestonesRoute
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/inbox'
       fullPath: '/inbox'
       preLoaderRoute: typeof InboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accept-invite': {
@@ -378,6 +398,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcceptInviteRoute: AcceptInviteRoute,
+  HistoryRoute: HistoryRoute,
   InboxRoute: InboxRoute,
   LogRoute: LogRoute,
   MilestonesRoute: MilestonesRoute,

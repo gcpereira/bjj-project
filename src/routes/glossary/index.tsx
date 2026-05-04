@@ -49,7 +49,7 @@ function GlossaryIndex() {
   ]
 
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         <PageHeader
           eyebrow="Conhecimento"

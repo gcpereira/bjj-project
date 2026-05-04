@@ -28,7 +28,7 @@ function StatsPage() {
     rolas.total > 0 ? Math.round((rolas.won / rolas.total) * 100) : null
 
   return (
-    <Shell>
+    <Shell nav>
       <div className="space-y-8">
         <PageHeader
           eyebrow="Aluno"
